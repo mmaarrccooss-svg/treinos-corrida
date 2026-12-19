@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treino AO · Rodagem Z2 + Acelerações v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1514;--panel:#16211f;--teal:#2e8f7a;--cobre:#c98a5a;--areia:#f2eee8;--muted:#9db3ad;--bad:#e05a4e;--ok:#57c785}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--areia);font-family:'Barlow Condensed',sans-serif;min-height:100dvh;padding:16px}
+h1{font-size:34px;margin:0;letter-spacing:.02em}
+.sub{color:var(--muted);font-size:19px;margin:2px 0 14px}
+.panel{background:var(--panel);border:1px solid #243632;border-radius:16px;padding:16px;margin-bottom:12px}
+.phase{font-size:30px;font-weight:700;text-transform:uppercase}
+.target{color:var(--cobre);font-size:22px;font-weight:600}
+.big{font-family:'JetBrains Mono',monospace;font-size:76px;font-weight:700;line-height:1;text-align:center;margin:10px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center}
+.metric .v{font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:700}
+.metric .l{color:var(--muted);font-size:16px;text-transform:uppercase;letter-spacing:.08em}
+.zone{font-size:24px;font-weight:700}
+button{font-family:inherit;font-size:22px;font-weight:700;border:0;border-radius:14px;padding:16px 12px;background:#22332f;color:var(--areia);width:100%}
+button:active{transform:scale(.98)}
+.primary{background:var(--teal);color:#fff}
+.warn{background:var(--cobre);color:#1d1409}
+.danger{background:var(--bad);color:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+.active{outline:3px solid var(--cobre)}
+.small{color:var(--muted);font-size:18px;line-height:1.35}
+#hrState.over{color:var(--bad)}
+#hrState.in{color:var(--ok)}
+.progress{height:10px;background:#22332f;border-radius:99px;overflow:hidden;margin-top:12px}
+.progress>div{height:100%;background:var(--cobre);width:0%}
+ul{margin:8px 0;padding-left:22px;font-size:19px;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>TREINO AO · RODAGEM Z2 + ACELERAÇÕES</h1>
+<p class="sub">v1 · base dezembro · aquecimento 10′ + Z2 ondulada 38′ + 4×20″ · sem volta-calma monitorada</p>
+
+<div class="panel">
+  <div class="phase" id="phaseName">Pronto para iniciar</div>
+  <div class="target" id="phaseTarget">Conecte a cinta, depois inicie. HTML primeiro, Strava depois.</div>
+  <div class="big" id="countdown">10:00</div>
+  <div class="progress"><div id="bar"></div></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="metric"><div class="v" id="hr">--</div><div class="l">FC bpm</div></div>
+    <div class="metric"><div class="v zone" id="zone">--</div><div class="l">Zona</div></div>
+    <div class="metric"><div class="v" id="elapsed">0:00</div><div class="l">Tempo total</div></div>
+    <div class="metric"><div class="v" id="dist">0,00</div><div class="l">km GPS</div></div>
+    <div class="metric"><div class="v" id="pace">--:--</div><div class="l">Pace /km</div></div>
+    <div class="metric"><div class="v" id="hrAvg">--</div><div class="l">FC média</div></div>
+  </div>
+  <p class="small" id="hrState">FC aguardando cinta.</p>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <button id="btnPlano" class="active">PLANO<br><span style="font-size:17px">145 a 155</span></button>
+    <button id="btnSubida">SUBIDA<br><span style="font-size:17px">libera até 162</span></button>
+  </div>
+  <div class="row">
+    <button id="btnHr">Conectar cinta FC</button>
+    <button id="btnGps">Ativar GPS</button>
+  </div>
+  <button id="btnStart" class="primary" style="margin-top:10px">INICIAR TREINO</button>
+  <div class="row3">
+    <button id="btnPause">Pausar</button>
+    <button id="btnSkip">Pular fase</button>
+    <button id="btnEnd" class="warn">Encerrar</button>
+  </div>
+  <div class="row">
+    <button id="btnSymptom" class="danger">MARCAR SINTOMA</button>
+    <button id="btnExport">Exportar JSON</button>
+  </div>
+</div>
+
+<div class="panel small">
+  <strong style="color:var(--areia);font-size:21px">Objetivo</strong>
+  <ul>
+    <li>Aquecimento progressivo de 10′, FC 130 a 146.</li>
+    <li>Rodagem Z2 ondulada de 38′. Plano: 145 a 155. Nos aclives, SUBIDA libera até 162.</li>
+    <li>4 acelerações de 20″ soltas, sem sprint, com 1′ de trote entre elas. Piso molhado: trecho plano e firme, ou pule a fase.</li>
+    <li>Soltura final em Z1 fora do HTML, sem monitorar, como de costume.</li>
+  </ul>
+  <p>Zonas, FCmáx 196: Z1 132–145 · Z2 145–158 · Z3 158–170 · Z4 170–183 · Z5 183–196.</p>
+  <p>Auto-save a cada 10s neste aparelho. Se o app fechar, reabra o HTML e recupere a sessão. Tontura, dor no peito ou falta de ar fora do normal: pare o treino.</p>
+  <p>Antes: rotação travada em retrato, Não perturbe e economia de bateria desligados, cinta no HTML antes do Strava, não saia do Chrome durante o treino.</p>
+</div>
+
+<script>
+const PHASES=[
+ {name:'Aquecimento',dur:600,lo:130,hi:146,note:'Progressivo, até encostar na Z2'},
+ {name:'Rodagem Z2 ondulada',dur:2280,lo:145,hi:155,hiSubida:162,note:'Plano 145 a 155 · Subida até 162'},
+ {name:'Aceleração 1 de 4',dur:20,lo:0,hi:999,note:'Solta, sem sprint'},
+ {name:'Trote',dur:60,lo:0,hi:158,note:'Recupera soltando'},
+ {name:'Aceleração 2 de 4',dur:20,lo:0,hi:999,note:'Solta, sem sprint'},
+ {name:'Trote',dur:60,lo:0,hi:158,note:'Recupera soltando'},
+ {name:'Aceleração 3 de 4',dur:20,lo:0,hi:999,note:'Solta, sem sprint'},
+ {name:'Trote',dur:60,lo:0,hi:158,note:'Recupera soltando'},
+ {name:'Aceleração 4 de 4',dur:20,lo:0,hi:999,note:'Última, solta'}
+];
+const $=id=>document.getElementById(id);
+let S=load()||{phase:-1,phaseElapsed:0,total:0,running:false,paused:false,mode:'plano',samples:[],symptoms:[],dist:0,startedAt:null,finished:false};
+let lastPos=null,lastHr=null,tickAt=null,audio=null;
+function load(){try{return JSON.parse(localStorage.getItem('treino_ao_v1'))}catch(e){return null}}
+function save(){localStorage.setItem('treino_ao_v1',JSON.stringify(S))}
+setInterval(save,10000);
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function zoneOf(hr){if(!hr)return'--';if(hr<132)return'abaixo Z1';if(hr<=145)return'Z1';if(hr<=158)return'Z2';if(hr<=170)return'Z3';if(hr<=183)return'Z4';return'Z5'}
+function beep(n=1){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+i*.35);o.stop(audio.currentTime+i*.35+.25)}}catch(e){} if(navigator.vibrate)navigator.vibrate(n>1?[200,100,200]:200)}
+function currentPhase(){return PHASES[S.phase]}
+function hiOf(p){return (S.mode==='subida'&&p.hiSubida)?p.hiSubida:p.hi}
+function render(){
+ const p=currentPhase();
+ $('btnPlano').classList.toggle('active',S.mode==='plano');
+ $('btnSubida').classList.toggle('active',S.mode==='subida');
+ if(S.finished){$('phaseName').textContent='Treino concluído';$('phaseTarget').textContent='Soltura em Z1 fora do HTML. Exporte o JSON.';$('countdown').textContent='0:00';$('bar').style.width='100%'}
+ else if(!p){$('phaseName').textContent='Pronto para iniciar';$('countdown').textContent=fmt(PHASES[0].dur)}
+ else{$('phaseName').textContent=p.name;$('phaseTarget').textContent=p.note+' · alvo '+(p.hi>900?'livre':p.lo+' a '+hiOf(p));$('countdown').textContent=fmt(p.dur-S.phaseElapsed);$('bar').style.width=Math.min(100,S.phaseElapsed/p.dur*100)+'%'}
+ $('elapsed').textContent=fmt(S.total);
+ $('dist').textContent=S.dist.toFixed(2).replace('.',',');
+ $('pace').textContent=S.dist>0.05?fmt(S.total/S.dist):'--:--';
+ const hrs=S.samples.filter(x=>x.hr).map(x=>x.hr);
+ $('hrAvg').textContent=hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):'--';
+ $('btnStart').textContent=S.running?'TREINO EM ANDAMENTO':(S.phase>=0?'RETOMAR':'INICIAR TREINO');
+ $('btnPause').textContent=S.paused?'Continuar':'Pausar';
+}
+function nextPhase(){
+ S.phase++;S.phaseElapsed=0;
+ if(S.phase>=PHASES.length){S.finished=true;S.running=false;beep(3);save();exportJson()}
+ else beep(2);
+ render();
+}
+function loop(ts){
+ if(S.running&&!S.paused){
+  if(tickAt){const dt=(ts-tickAt)/1000;S.total+=dt;S.phaseElapsed+=dt;
+   const p=currentPhase();
+   if(p&&S.phaseElapsed>=p.dur)nextPhase();
+   if(Math.floor(S.total)%5===0&&(!S._lastSample||S.total-S._lastSample>=5)){S._lastSample=S.total;S.samples.push({t:Math.round(S.total),phase:p?p.name:'fim',hr:lastHr,dist:+S.dist.toFixed(3),mode:S.mode})}
+  }
+  tickAt=ts;render();
+ } else tickAt=null;
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+$('btnStart').onclick=()=>{if(S.finished)return;if(S.phase<0){S.phase=0;S.startedAt=new Date().toISOString()}S.running=true;S.paused=false;beep(1);render()};
+$('btnPause').onclick=()=>{S.paused=!S.paused;render()};
+$('btnSkip').onclick=()=>{if(S.phase>=0&&!S.finished)nextPhase()};
+$('btnEnd').onclick=()=>{S.finished=true;S.running=false;save();render();exportJson()};
+$('btnPlano').onclick=()=>{S.mode='plano';render()};
+$('btnSubida').onclick=()=>{S.mode='subida';render()};
+$('btnSymptom').onclick=()=>{S.symptoms.push({t:Math.round(S.total),hr:lastHr,at:new Date().toISOString()});save();alert('Sintoma marcado aos '+fmt(S.total)+'. Se for tontura, dor no peito ou falta de ar fora do normal, pare o treino.')};
+function exportJson(){
+ const hrs=S.samples.filter(x=>x.hr).map(x=>x.hr);
+ const zones={Z1:0,Z2:0,Z3:0,Z4:0,Z5:0};
+ S.samples.forEach(x=>{const z=zoneOf(x.hr);if(zones[z]!==undefined)zones[z]+=5});
+ const data={treino:'AO Rodagem Z2 + Acelerações v1',startedAt:S.startedAt,totalSeg:Math.round(S.total),distKm:+S.dist.toFixed(3),paceMedio:S.dist>0.05?fmt(S.total/S.dist):null,fcMedia:hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):null,fcMax:hrs.length?Math.max(...hrs):null,tempoPorZonaSeg:zones,sintomas:S.symptoms,amostras:S.samples};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='treino_ao_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+}
+$('btnExport').onclick=exportJson;
+$('btnHr').onclick=async()=>{
+ try{
+  const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+  const server=await dev.gatt.connect();
+  const svc=await server.getPrimaryService('heart_rate');
+  const ch=await svc.getCharacteristic('heart_rate_measurement');
+  await ch.startNotifications();
+  ch.addEventListener('characteristicvaluechanged',e=>{
+   const v=e.target.value;const flags=v.getUint8(0);lastHr=(flags&1)?v.getUint16(1,true):v.getUint8(1);
+   $('hr').textContent=lastHr;$('zone').textContent=zoneOf(lastHr);
+   const p=currentPhase();
+   if(p&&p.hi<900){const over=lastHr>hiOf(p),under=lastHr<p.lo;
+    $('hrState').textContent=over?'FC acima do alvo da fase. Alivia.':(under?'FC abaixo do alvo da fase.':'FC dentro do alvo da fase.');
+    $('hrState').className='small '+(over?'over':'in');
+   }
+  });
+  $('btnHr').textContent='Cinta conectada';
+ }catch(e){alert('Não conectou a cinta: '+e.message)}
+};
+$('btnGps').onclick=()=>{
+ if(!navigator.geolocation)return alert('GPS não disponível neste aparelho.');
+ navigator.geolocation.watchPosition(pos=>{
+  const{latitude:la,longitude:lo,accuracy:ac}=pos.coords;
+  if(lastPos&&ac<30){
+   const R=6371,dLa=(la-lastPos.la)*Math.PI/180,dLo=(lo-lastPos.lo)*Math.PI/180;
+   const a=Math.sin(dLa/2)**2+Math.cos(lastPos.la*Math.PI/180)*Math.cos(la*Math.PI/180)*Math.sin(dLo/2)**2;
+   const d=2*R*Math.asin(Math.sqrt(a));
+   if(S.running&&!S.paused&&d<0.05)S.dist+=d;
+  }
+  lastPos={la,lo};$('btnGps').textContent='GPS ativo';render();
+ },e=>alert('GPS: '+e.message),{enableHighAccuracy:true,maximumAge:1000});
+};
+render();
+</script>
+</body>
+</html>
