@@ -74,6 +74,7 @@ ul{margin:8px 0;padding-left:22px;font-size:19px;line-height:1.4}
   <div class="row">
     <button id="btnSymptom" class="danger">MARCAR SINTOMA</button>
     <button id="btnExport">Exportar JSON</button>
+    <button id="btnReset">Nova sessão, apagar teste</button>
   </div>
 </div>
 
@@ -161,6 +162,7 @@ function exportJson(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='treino_ao_'+new Date().toISOString().slice(0,10)+'.json';a.click();
 }
 $('btnExport').onclick=exportJson;
+$('btnReset').onclick=()=>{if(confirm('Apagar a sessão salva neste aparelho e começar do zero?')){localStorage.removeItem('treino_ao_v1');location.reload()}};
 $('btnHr').onclick=async()=>{
  try{
   const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
