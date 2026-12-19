@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Treino AO · Rodagem Z2 + Acelerações v1</title>
+<script src="strava-config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -74,8 +75,14 @@ ul{margin:8px 0;padding-left:22px;font-size:19px;line-height:1.4}
   <div class="row">
     <button id="btnSymptom" class="danger">MARCAR SINTOMA</button>
     <button id="btnExport">Exportar JSON</button>
-    <button id="btnReset">Nova sessão, apagar teste</button>
   </div>
+  <div class="row">
+    <button id="stravaBtn">🟠 ENVIAR PARA STRAVA</button>
+    <button id="expGpx">📍 GPX → STRAVA</button>
+  </div>
+  <p class="small" id="stravaStatus"></p>
+  <p class="small" id="autoDlNote"></p>
+  <button id="btnReset" style="margin-top:10px">Nova sessão, apagar teste</button>
 </div>
 
 <div class="panel small">
@@ -104,8 +111,8 @@ const PHASES=[
  {name:'Aceleração 4 de 4',dur:20,lo:0,hi:999,note:'Última, solta'}
 ];
 const $=id=>document.getElementById(id);
-let S=load()||{phase:-1,phaseElapsed:0,total:0,running:false,paused:false,mode:'plano',samples:[],symptoms:[],dist:0,startedAt:null,finished:false};
-let lastPos=null,lastHr=null,tickAt=null,audio=null;
+let S=load()||{phase:-1,phaseElapsed:0,total:0,running:false,paused:false,mode:'plano',samples:[],log:[],symptoms:[],dist:0,startedAt:null,startWallClock:null,finished:false};
+let lastPos=null,lastAlt=null,lastHr=null,tickAt=null,audio=null;
 function load(){try{return JSON.parse(localStorage.getItem('treino_ao_v1'))}catch(e){return null}}
 function save(){localStorage.setItem('treino_ao_v1',JSON.stringify(S))}
 setInterval(save,10000);
@@ -131,7 +138,7 @@ function render(){
 }
 function nextPhase(){
  S.phase++;S.phaseElapsed=0;
- if(S.phase>=PHASES.length){S.finished=true;S.running=false;beep(3);save();exportJson()}
+ if(S.phase>=PHASES.length){S.finished=true;S.running=false;beep(3);save();autoDownload()}
  else beep(2);
  render();
 }
@@ -147,10 +154,10 @@ function loop(ts){
  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-$('btnStart').onclick=()=>{if(S.finished)return;if(S.phase<0){S.phase=0;S.startedAt=new Date().toISOString()}S.running=true;S.paused=false;beep(1);render()};
+$('btnStart').onclick=()=>{if(S.finished)return;if(S.phase<0){S.phase=0;S.startedAt=new Date().toISOString();S.startWallClock=Date.now()}S.running=true;S.paused=false;beep(1);render()};
 $('btnPause').onclick=()=>{S.paused=!S.paused;render()};
 $('btnSkip').onclick=()=>{if(S.phase>=0&&!S.finished)nextPhase()};
-$('btnEnd').onclick=()=>{S.finished=true;S.running=false;save();render();exportJson()};
+$('btnEnd').onclick=()=>{S.finished=true;S.running=false;save();render();autoDownload()};
 $('btnPlano').onclick=()=>{S.mode='plano';render()};
 $('btnSubida').onclick=()=>{S.mode='subida';render()};
 $('btnSymptom').onclick=()=>{S.symptoms.push({t:Math.round(S.total),hr:lastHr,at:new Date().toISOString()});save();alert('Sintoma marcado aos '+fmt(S.total)+'. Se for tontura, dor no peito ou falta de ar fora do normal, pare o treino.')};
@@ -185,7 +192,7 @@ $('btnHr').onclick=async()=>{
 $('btnGps').onclick=()=>{
  if(!navigator.geolocation)return alert('GPS não disponível neste aparelho.');
  navigator.geolocation.watchPosition(pos=>{
-  const{latitude:la,longitude:lo,accuracy:ac}=pos.coords;
+  const{latitude:la,longitude:lo,altitude:al,accuracy:ac}=pos.coords;lastAlt=al;
   if(lastPos&&ac<30){
    const R=6371,dLa=(la-lastPos.la)*Math.PI/180,dLo=(lo-lastPos.lo)*Math.PI/180;
    const a=Math.sin(dLa/2)**2+Math.cos(lastPos.la*Math.PI/180)*Math.cos(la*Math.PI/180)*Math.sin(dLo/2)**2;
@@ -195,6 +202,54 @@ $('btnGps').onclick=()=>{
   lastPos={la,lo};$('btnGps').textContent='GPS ativo';render();
  },e=>alert('GPS: '+e.message),{enableHighAccuracy:true,maximumAge:1000});
 };
+function dateStamp(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function xmlEsc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function download(content,filename,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),100)}
+setInterval(()=>{if(S.running&&!S.paused){const p=currentPhase();S.log.push({t:Math.round(S.total),phase:p?p.name:'fim',terrain:S.mode,hr:lastHr,dist:Math.round(S.dist*1000),lat:lastPos?lastPos.la:null,lng:lastPos?lastPos.lo:null,alt:lastAlt})}},1000);
+function buildGPXString(){
+ const totalSec=S.log.length?S.log[S.log.length-1].t:0;
+ const anchor=S.startWallClock||(Date.now()-totalSec*1000);
+ const pts=S.log.filter(l=>l.lat!=null&&l.lng!=null);
+ let trkpts='';
+ pts.forEach(l=>{const iso=new Date(anchor+l.t*1000).toISOString();let pt=`<trkpt lat="${l.lat}" lon="${l.lng}">`;if(l.alt!=null&&!isNaN(l.alt))pt+=`<ele>${l.alt.toFixed(1)}</ele>`;pt+=`<time>${iso}</time>`;if(l.hr&&l.hr>30)pt+=`<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${l.hr}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>`;pt+='</trkpt>';trkpts+=pt+'\n'});
+ const gpx=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Treino AO HTML" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd">\n<metadata><time>${new Date(anchor).toISOString()}</time></metadata>\n<trk>\n<name>${xmlEsc('Treino AO - Rodagem Z2 + Aceleracoes')}</name>\n<type>running</type>\n<trkseg>\n${trkpts}</trkseg>\n</trk>\n</gpx>`;
+ return{gpx,count:pts.length};
+}
+function genGPX(){const{gpx,count}=buildGPXString();download(gpx,`treino_ao_${dateStamp()}.gpx`,'application/gpx+xml');return count}
+function genTXT(){const hrs=S.log.filter(x=>x.hr).map(x=>x.hr);download(`Treino AO Rodagem Z2 + Aceleracoes\nData: ${dateStamp()}\nTempo: ${fmt(S.total)}\nDistancia km: ${S.dist.toFixed(2)}\nPace medio: ${S.dist>0.05?fmt(S.total/S.dist):'-'}\nFC media: ${hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):'-'}\nFC max: ${hrs.length?Math.max(...hrs):'-'}\n`,`treino_ao_${dateStamp()}.txt`,'text/plain')}
+function genCSV(){let csv='t,phase,terrain,hr,dist_m,lat,lng,alt\n';S.log.forEach(l=>{csv+=`${l.t},${l.phase},${l.terrain},${l.hr||''},${l.dist},${l.lat||''},${l.lng||''},${l.alt||''}\n`});download(csv,`treino_ao_${dateStamp()}.csv`,'text/csv')}
+function genJSON(){exportJson()}
+async function sendToStrava(){
+ const statusEl=$('stravaStatus'),btn=$('stravaBtn');
+ if(typeof STRAVA_WORKER_URL==='undefined'||typeof STRAVA_APP_SECRET==='undefined'){statusEl.textContent='✕ strava-config.js não encontrado. Verifique se ele está na mesma pasta.';return}
+ const{gpx,count}=buildGPXString();
+ if(count===0){statusEl.textContent='⚠ Sem pontos de GPS, nada para enviar.';return}
+ btn.disabled=true;btn.style.opacity='0.6';statusEl.textContent='⏳ Enviando para o Strava...';
+ try{
+  const fd=new FormData();
+  fd.append('secret',STRAVA_APP_SECRET);
+  fd.append('file',new Blob([gpx],{type:'application/gpx+xml'}),'treino.gpx');
+  fd.append('name','Treino AO · Rodagem Z2 + 4 acelerações');
+  fd.append('description','Enviado automaticamente pelo app QualiPraxis Run.');
+  fd.append('external_id','quali_'+dateStamp());
+  const resp=await fetch(STRAVA_WORKER_URL,{method:'POST',body:fd});
+  const text=await resp.text();
+  if(!resp.ok){statusEl.textContent='✕ Erro ao enviar: '+text.slice(0,120);btn.disabled=false;btn.style.opacity='1';return}
+  statusEl.textContent='✓ Enviado! A atividade deve aparecer no Strava em instantes.';
+  btn.textContent='✓ ENVIADO PARA STRAVA';
+ }catch(e){statusEl.textContent='✕ Falha de rede ao enviar. Use o GPX manual como alternativa.';btn.disabled=false;btn.style.opacity='1'}
+}
+function autoDownload(){
+ const note=$('autoDlNote');const hasGps=S.log.some(l=>l.lat!=null&&l.lng!=null);
+ if(note)note.textContent='⬇ Baixando arquivos...';
+ setTimeout(genTXT,200);setTimeout(genCSV,700);setTimeout(genJSON,1200);
+ if(hasGps)setTimeout(genGPX,1700);
+ setTimeout(()=>{if(note)note.textContent=hasGps?'✓ 4 arquivos baixados (incl. GPX p/ Strava)':'✓ 3 arquivos baixados automaticamente'},2300);
+ if(hasGps)setTimeout(sendToStrava,2600);
+}
+$('stravaBtn').onclick=sendToStrava;
+$('expGpx').onclick=()=>{if(genGPX()===0)alert('Sem pontos de GPS, GPX vazio. O GPX importa direto em strava.com/upload quando houver GPS.')};
+
 render();
 </script>
 </body>
